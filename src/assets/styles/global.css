@@ -1,0 +1,652 @@
+/* ==========================================================
+   全局重置 + 基础排版 + 2.5D 通用控件
+   ==========================================================
+
+   这个文件承担三件事，改造时刻意没有混在一起：
+
+   A. 重置（Reset）—— 抹掉浏览器默认样式，各平台起点一致
+   B. 基础排版 —— 字体、颜色、行高
+   C. 通用控件 —— .card / .btn / .field / .chip
+      这些是「跨页面复用」的视觉零件，页面自己的 scoped 样式
+      只负责布局（谁在左谁在右、间距多少），
+      外观（描边多粗、阴影多厚、圆角多大）一律回到这里改。
+      这样才叫「统一设计语言」，而不是每页各写一套。
+   ========================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  height: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  height: 100%;
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-body);
+  line-height: 1.5;
+  color: var(--text-1);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app {
+  height: 100%;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+/*
+ * 输入框重置
+ *
+ * 只写 font-family: inherit 是不够的 —— 原生 <input> 自带一层
+ * 浏览器默认边框（Chrome 是 2px inset 的灰黑框），不清掉的话
+ * 在卡片里就是一个突兀的方框，怎么调周围样式都不对。
+ *
+ * outline 不在 :focus 时无脑去掉（那样键盘操作就看不见焦点了），
+ * 而是只给 :focus-visible（键盘 Tab 聚焦）保留描边。
+ * 改造后焦点框用的是墨色 + 硬阴影，和按钮同一套语言。
+ */
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  border: none;
+  background: none;
+  padding: 0;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-3);
+}
+
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* 原生日期框右侧的日历图标偏黑偏大，压小一点 */
+input[type='date']::-webkit-calendar-picker-indicator {
+  opacity: 0.45;
+  cursor: pointer;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ==========================================================
+   App 外壳：手机铺满，电脑居中限制宽度
+   ==========================================================
+   桌面端把壳做成「一张贴在桌上的纸」：
+   墨色描边 + 硬阴影，比原来那圈柔和的 60px 大投影更符合 2.5D。
+   ========================================================== */
+
+.app-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--app-max-width);
+  height: 100%;
+  margin: 0 auto;
+  overflow: hidden;
+
+  /* 奶油底 + 极淡的点阵。
+     点阵是「手绘草稿纸」的暗示：远处看是纯色，凑近才发现有格子。
+     透明度压到 0.06 是刻意的 —— 再高一点，正文放在上面就开始发花了。 */
+  background-color: var(--bg);
+  background-image: radial-gradient(rgba(36, 38, 58, 0.06) 1px, transparent 1px);
+  background-size: 16px 16px;
+  background-position: 0 0;
+}
+
+@media (min-width: 560px) {
+  body {
+    /* 桌面上给页面一个略深的底，让 App 壳浮起来 */
+    background: var(--bg-2);
+    background-image: none;
+  }
+
+  .app-shell {
+    box-shadow: 0 0 0 var(--line-w) var(--ink), 0 0 0 12px rgba(255, 255, 255, 0.5),
+      8px 8px 0 rgba(36, 38, 58, 0.18);
+  }
+}
+
+/* 可滚动主区域：flex:1 吃掉剩余高度，自己滚 */
+.app-main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+.app-main::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+/* ==========================================================
+   页面通用结构
+   ========================================================== */
+
+.page {
+  padding: var(--sp-4) var(--sp-4) var(--sp-6);
+}
+
+.page--flush {
+  padding: 0;
+}
+
+/* ----------------------------------------------------------
+   卡片：全项目统一的信息容器
+   ----------------------------------------------------------
+   2.5D 的三个要素，缺一个都不成立：
+
+   1. 粗描边（2px 墨色）
+      它负责「轮廓」。没有描边，再重的阴影也只是投影，不是实体。
+   2. 硬阴影（0 3px 0 墨色）
+      没有模糊半径、没有扩散 —— 纯色实心块。
+      模拟的是「纸片有一定厚度、侧放在桌上被光扫到的那一条边」。
+      写成向下 3px 而不是向右，是因为页面是竖着滚的：
+      向下投影像「贴纸」，向右投影像「按钮」，两者混用会显得歪。
+   3. 圆角（18px）
+      尖角会破坏手绘感。圆角一放大，同样的描边立刻从「表格框」
+      变成「卡片」。
+   ---------------------------------------------------------- */
+.card {
+  position: relative;
+  padding: var(--sp-4);
+  background: var(--surface);
+  border: var(--line-w) solid var(--ink);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--sh-2);
+}
+
+/* 次要卡片：只要描边，不要厚度。用于「嵌在别的东西里面」的容器，
+   叠阴影会显得脏 */
+.card--flat {
+  box-shadow: none;
+  border-width: var(--line-w-sm);
+}
+
+/* ----------------------------------------------------------
+   小节标题
+   ----------------------------------------------------------
+   在高亮笔触上用一层「歪着的黄色色块」模拟手写荧光笔。
+   为什么用 ::before 而不是 ::after：
+   ::after 常被用来做箭头、删除线之类的尾巴，留出来；
+   而且用 z-index: -1 把色块压到文字下面时，
+   父元素必须建立层叠上下文（这里写了 z-index: 0），
+   否则色块会穿到卡片背景后面去，看起来像消失了。
+   ---------------------------------------------------------- */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: var(--sp-5) 0 var(--sp-3);
+}
+
+.section-head:first-child {
+  margin-top: 0;
+}
+
+.section-title {
+  position: relative;
+  z-index: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-title);
+  color: var(--text-1);
+  letter-spacing: 0.2px;
+}
+
+.section-title::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: -4px;
+  right: -4px;
+  bottom: -1px;
+  height: 8px;
+  background: var(--accent);
+  opacity: 0.5;
+  border-radius: 4px;
+  /* 歪 1 度：手画的高亮线不可能绝对水平，这个细节是「手绘感」的一半来源 */
+  transform: rotate(-1deg);
+}
+
+.section-more {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+/* ==========================================================
+   按钮：Playful 2.5D 实体按键
+   ==========================================================
+
+   这是本次改造最核心的零件，结构拆解：
+
+     ┌─────────────┐  ← border: 2px 墨色（轮廓）
+     │   文字标签   │  ← background: 面色
+     └─────────────┘
+      ▔▔▔▔▔▔▔▔▔▔▔    ← box-shadow: 0 3px 0 墨色（厚度）
+
+   交互三态的设计意图：
+
+     静止   厚度 3px，看起来「浮在纸面上」
+     悬停   整体上移 2px、厚度加到 5px —— 像被指尖抵住微微抬起
+     按下   整体下移 3px、厚度收到 0 —— 正好压在原来的阴影位置上，
+            视觉上就是「被按到底了」，这就是 tactile（触感）的来源
+
+   为什么按下时用 translateY 而不是 scale：
+   scale 会让文字一起缩小，字会糊；
+   translateY 只动位置不动尺寸，文字始终清晰。
+
+   为什么不用渐变/玻璃拟态：
+   这套风格的一切体积感都来自「描边 + 实心阴影」两条硬边。
+   一旦叠上渐变，两个光源方向会打架，立体感反而塌掉。
+   ========================================================== */
+
+.btn {
+  /* 三个可覆盖的内部变量：面色、字色、厚度。
+     变体只需要改这三个值，不用重写整套 transition —— 
+     这就是用 CSS 变量做「主题」的正确姿势。 */
+  --btn-face: var(--surface);
+  --btn-text: var(--text-1);
+  --btn-depth: 3px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 18px;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-title);
+  line-height: 1.4;
+  color: var(--btn-text);
+  background: var(--btn-face);
+  border: var(--line-w) solid var(--ink);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 var(--btn-depth) 0 var(--ink);
+  transition: transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out), background var(--dur) ease;
+  will-change: transform;
+}
+
+/* 悬停上浮。只在真能悬停的设备上做 ——
+   手机上点完手指离开，:hover 会一直粘着，按钮就永远是「浮起」状态 */
+@media (hover: hover) {
+  .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 calc(var(--btn-depth) + 2px) 0 var(--ink);
+  }
+}
+
+/* 按下：下移的量正好等于厚度，阴影同时收到 0 */
+.btn:active {
+  transform: translateY(var(--btn-depth));
+  box-shadow: 0 0 0 var(--ink);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: 0 var(--btn-depth) 0 var(--ink);
+  transform: none;
+}
+
+/* 变体 */
+.btn--primary {
+  --btn-face: var(--brand);
+  --btn-text: #fff;
+}
+
+@media (hover: hover) {
+  .btn--primary:hover {
+    --btn-face: var(--brand-hover);
+  }
+}
+
+.btn--accent {
+  --btn-face: var(--accent);
+  --btn-text: var(--ink);
+}
+
+.btn--danger {
+  --btn-face: var(--expense-soft);
+  --btn-text: var(--expense);
+}
+
+.btn--ghost {
+  --btn-face: var(--surface-2);
+}
+
+.btn--sm {
+  --btn-depth: 2px;
+  padding: 6px 13px;
+  font-size: var(--fs-sm);
+}
+
+.btn--lg {
+  padding: 13px 20px;
+  font-size: var(--fs-md);
+}
+
+.btn--block {
+  width: 100%;
+}
+
+/* ----------------------------------------------------------
+   小圆钮（月份切换、返回箭头这类纯图标按钮）
+   ----------------------------------------------------------
+   比 .btn 轻：没有厚度，只有描边。
+   图标按钮如果也带 3px 厚度，一屏里出现好几次，
+   视觉重量会盖过它所在的内容本身。
+   ---------------------------------------------------------- */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  color: var(--text-1);
+  background: var(--surface);
+  border: var(--line-w-sm) solid var(--ink);
+  border-radius: var(--radius-pill);
+  transition: transform var(--dur-fast) var(--ease-out), background var(--dur) ease;
+}
+
+@media (hover: hover) {
+  .icon-btn:hover {
+    background: var(--accent-soft);
+  }
+}
+
+.icon-btn:active {
+  transform: scale(0.92);
+  background: var(--accent-soft);
+}
+
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* ----------------------------------------------------------
+   胶囊标签（筛选 tab、日期 chip）
+   ---------------------------------------------------------- */
+.chip {
+  padding: 7px 15px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-body);
+  color: var(--text-2);
+  background: var(--surface);
+  border: var(--line-w-sm) solid var(--ink);
+  border-radius: var(--radius-pill);
+  transition: transform var(--dur-fast) var(--ease-out), background var(--dur) ease,
+    color var(--dur) ease;
+}
+
+@media (hover: hover) {
+  .chip:hover {
+    background: var(--accent-soft);
+  }
+}
+
+.chip:active {
+  transform: scale(0.95);
+}
+
+.chip.is-active {
+  color: var(--text-1);
+  background: var(--accent);
+}
+
+/* ==========================================================
+   工具类
+   ========================================================== */
+
+.text-2 {
+  color: var(--text-2);
+}
+
+.text-3 {
+  color: var(--text-3);
+}
+
+.text-income {
+  color: var(--income);
+}
+
+.text-expense {
+  color: var(--expense);
+}
+
+/* 金额数字：等宽，避免跳动 */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  letter-spacing: -0.2px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gap-2 {
+  gap: var(--sp-2);
+}
+
+.gap-3 {
+  gap: var(--sp-3);
+}
+
+/* ==========================================================
+   路由切换过渡
+   ==========================================================
+   App.vue 里是 <Transition name="fade" mode="out-in">。
+   mode="out-in" 意味着「旧页面先走完，新页面才进来」，
+   两个页面不会同时出现在屏幕上 —— 这一点很重要：
+   如果同时在场，一进一出会让中间那几帧出现两张卡片叠在一起，
+   在有描边的设计里会看到线条互相穿插，非常明显。
+
+   动作设计：新页面从下方 10px 处淡入并「长到满尺寸」（scale .99→1）。
+   为什么不从右侧滑入（做成左右切换）：
+   这个 App 的导航是底部 tab，五个页面是平级关系，
+   左右滑动会暗示「有先后顺序」，和实际心智模型不符。
+   上下位移配淡入 = 「换了一页」，中性且通用。
+   ========================================================== */
+
+.fade-enter-active {
+  transition: opacity var(--dur) ease, transform var(--dur-slow) var(--ease-out);
+}
+
+.fade-leave-active {
+  transition: opacity var(--dur-fast) ease, transform var(--dur-fast) ease;
+}
+
+.fade-enter-from {
+  opacity: 0;
+  transform: translateY(10px) scale(0.99);
+}
+
+.fade-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.995);
+}
+
+/* ==========================================================
+   列表依次出现（Stagger）
+   ==========================================================
+   用法：给列表容器加 class="stagger"。
+   子元素会挨个淡入上浮，间隔 40ms。
+
+   为什么要用 animation 而不是 transition：
+   transition 需要「属性发生变化」才触发，
+   而列表初次渲染时属性没有变过，不会播。
+   animation 是元素一出现就自己跑，正好符合「进场」这个场景。
+
+   为什么只写到第 8 个：再多的延迟会让人等得心焦，
+   第 9 个之后统一 0ms 延迟，一起出现。
+
+   ⚠ 填充模式必须用 backwards，不能用 both：
+   both 会在动画结束后继续保留最后一帧（transform: translateY(0)），
+   而 animation 的优先级高于普通样式 —— 之后这个元素自己写的
+   :hover { transform: translateX(2px) } 就全部失效了，
+   表现为「列表项能出现，但鼠标移上去没反应」。
+   backwards 只在延迟期间套用起始帧，动画一结束就把控制权还给元素自己。
+   ========================================================== */
+
+.stagger > * {
+  animation: rise-in var(--dur-slow) var(--ease-out) backwards;
+}
+
+.stagger > *:nth-child(2) {
+  animation-delay: 40ms;
+}
+.stagger > *:nth-child(3) {
+  animation-delay: 80ms;
+}
+.stagger > *:nth-child(4) {
+  animation-delay: 120ms;
+}
+.stagger > *:nth-child(5) {
+  animation-delay: 160ms;
+}
+.stagger > *:nth-child(6) {
+  animation-delay: 200ms;
+}
+.stagger > *:nth-child(7) {
+  animation-delay: 240ms;
+}
+.stagger > *:nth-child(8) {
+  animation-delay: 280ms;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ==========================================================
+   减少动态效果
+   ==========================================================
+   系统里开了「减少动态效果」（前庭功能障碍、易晕眩的用户会开）时，
+   把所有动画压到接近于 0。
+
+   为什么用 0.001ms 而不是直接 animation: none：
+   有些组件靠 animationend / transitionend 事件推进状态，
+   直接 none 会让事件永远不触发，逻辑就卡住了。
+   给一个「短到看不见但仍然会结束」的时长，事件照常触发，动画看不见。
+   ========================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* 关掉动效后，悬停位移也要归零 ——
+     否则按钮会「瞬间跳上去」再「瞬间跳回来」，比有动画时更刺眼 */
+  .btn:hover,
+  .btn:active {
+    transform: none;
+  }
+}
+
+/* ==========================================================
+   Vant 主题对齐：把组件库的颜色接到我们的设计令牌上
+   ========================================================== */
+
+:root {
+  --van-primary-color: var(--brand);
+  --van-text-color: var(--text-1);
+  --van-text-color-2: var(--text-2);
+  --van-text-color-3: var(--text-3);
+  --van-background: var(--bg);
+  --van-background-2: var(--surface);
+  --van-border-color: var(--border);
+  --van-radius-md: var(--radius-md);
+  --van-radius-lg: var(--radius-xl);
+  --van-font-size-md: var(--fs-base);
+  --van-toast-background: rgba(36, 38, 58, 0.9);
+
+  /* 弹窗、确认框跟着 2.5D 走：
+     粗描边 + 硬阴影，不然后台一片扁平、弹出来的框是实体，
+     两者像来自两个 App */
+  --van-dialog-radius: var(--radius-xl);
+  --van-dialog-font-size: var(--fs-base);
+}
+
+/* Vant 弹层容器（底部面板）统一描边 + 顶部硬阴影 */
+.van-popup {
+  border: var(--line-w) solid var(--ink);
+}
+
+.van-popup--bottom {
+  border-bottom: none;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  box-shadow: 0 -3px 0 var(--ink);
+}
+
+/* 确认框的确认按钮做成实体按钮 */
+.van-dialog__confirm {
+  font-weight: var(--fw-title);
+}

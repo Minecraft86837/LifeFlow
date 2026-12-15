@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+
+# Local env & editor
+*.local
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log
+npm-debug.log*
+
+# Android / Gradle build artifacts
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/
+android/local.properties
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/src/main/res/xml/config.xml
+
+# APK / native packages (distributed via GitHub Releases, not committed to source history)
+*.apk
+*.aab
+*.aar
+*.ap_
+release/*.apk
+
+# Signing keys and secrets
+*.jks
+*.keystore
+*.p12
+*.pfx
+
+# Local AI collaboration rules / workspace-specific configuration
+.codebuddy/
+AGENTS.md
