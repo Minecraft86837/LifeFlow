@@ -134,6 +134,13 @@ LifeFlow/
 
 ## 本地开发环境配置
 
+### 0. 获取源码
+
+```bash
+git clone https://github.com/Minecraft86837/LifeFlow.git
+cd LifeFlow
+```
+
 ### 1. 安装 npm 依赖
 
 在项目根目录执行：
