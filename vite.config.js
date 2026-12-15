@@ -20,7 +20,16 @@ import { VantResolver } from '@vant/auto-import-resolver'
  * 自动补上组件和样式的 import —— 所以代码里一个 van 组件的 import 都看不到，
  * 但能正常工作，就是这个插件在背后补的。
  */
+/**
+ * 部署基础路径：
+ * - 默认 '/'，本地开发与 Capacitor Android 构建行为不变；
+ * - GitHub Pages 部署时由工作流注入 VITE_BASE_PATH=/LifeFlow/，保证静态资源子路径正确。
+ */
+const rawBase = process.env.VITE_BASE_PATH || '/'
+const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`
+
 export default defineConfig({
+  base,
   plugins: [
     vue(),
     Components({

@@ -92,7 +92,7 @@ const routes = [
  */
 const history = import.meta.env.VITE_APK === '1'
   ? createWebHashHistory()
-  : createWebHistory()
+  : createWebHistory(import.meta.env.BASE_URL)
 
 const router = createRouter({
   history,
