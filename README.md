@@ -322,6 +322,6 @@ android/app/build/outputs/apk/debug/app-debug.apk
 
 ## 开源许可证
 
-本项目采用 [MIT License](./LICENSE) 开源，Copyright (c) 2026 Minecraft86837。
+本项目采用 [MIT License](./LICENSE) 开源，Copyright ©️ 2026 Minecraft86837
 
 你可以在遵守许可证条款的前提下自由使用、复制、修改、合并、发布、分发、再许可及销售本软件的副本，但需在副本或重要部分中保留上述版权声明与许可声明。本软件按「现状」提供，不附带任何明示或暗示的担保。
